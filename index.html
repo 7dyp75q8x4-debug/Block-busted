@@ -1,0 +1,819 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>ブロック崩し・表裏試作</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #090b10;
+  color: #fff;
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  touch-action: none;
+}
+
+#app {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: max(8px, env(safe-area-inset-top)) 8px max(8px, env(safe-area-inset-bottom));
+  gap: 8px;
+}
+
+#top {
+  width: min(100%, 960px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: clamp(12px, 3vw, 17px);
+}
+
+.pill {
+  background: #171d29;
+  border: 1px solid #30394b;
+  border-radius: 999px;
+  padding: 7px 12px;
+  white-space: nowrap;
+}
+
+#gameWrap {
+  width: min(100%, calc((100dvh - 100px) * 16 / 9), 960px);
+  aspect-ratio: 16 / 9;
+  position: relative;
+  background: #10151d;
+  border: 2px solid #424b5b;
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 0 30px #0008;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+#controls {
+  width: min(100%, 960px);
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+button {
+  color: #fff;
+  background: #202a3a;
+  border: 1px solid #53617a;
+  border-radius: 12px;
+  padding: 10px 18px;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+button:active {
+  transform: scale(.97);
+  background: #30415b;
+}
+
+#hint {
+  color: #aab4c6;
+  font-size: 12px;
+  text-align: center;
+}
+
+#overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  gap: 12px;
+  background: #070a10d9;
+  text-align: center;
+  padding: 20px;
+}
+
+#overlay h1 {
+  margin: 0;
+  font-size: clamp(24px, 6vw, 42px);
+}
+
+#overlay p {
+  margin: 0;
+  max-width: 480px;
+  line-height: 1.6;
+  color: #d3d9e4;
+}
+
+#overlay button {
+  font-size: 18px;
+  padding: 12px 28px;
+  background: #e9f0ff;
+  color: #10151d;
+}
+
+.hidden {
+  display: none !important;
+}
+</style>
+</head>
+
+<body>
+
+<div id="app">
+
+  <div id="top">
+    <div class="pill" id="mode">表面</div>
+    <div class="pill">SCORE <b id="score">0</b></div>
+    <div class="pill">TIME <b id="time">60</b></div>
+    <div class="pill" id="targetInfo">
+      残りブロック <b id="remaining">0</b>
+    </div>
+  </div>
+
+  <div id="gameWrap">
+    <canvas id="game" width="960" height="540"></canvas>
+
+    <div id="overlay">
+      <h1>BLOCK CHALLENGE</h1>
+      <p>
+        タッチでバーを左右に動かしてボールを跳ね返そう。<br>
+        白いブロックを全て消すと裏面へ。数字ブロックは3回ヒットで破壊。
+      </p>
+      <button id="startBtn">ゲームスタート</button>
+    </div>
+  </div>
+
+  <div id="controls">
+    <button id="pauseBtn">一時停止</button>
+    <button id="resetBtn">最初から</button>
+  </div>
+
+  <div id="hint">
+    画面内を指でスライドして操作 ／ ボールを落とすと残機を失います
+  </div>
+
+</div>
+
+<script>
+(() => {
+
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+
+const scoreEl = document.getElementById('score');
+const timeEl = document.getElementById('time');
+const modeEl = document.getElementById('mode');
+const remainingEl = document.getElementById('remaining');
+const targetInfo = document.getElementById('targetInfo');
+
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+
+const W = 960;
+const H = 540;
+
+let state = 'ready';
+let mode = 'front';
+let score = 0;
+let time = 60;
+let lastTick = 0;
+let timerAcc = 0;
+let lives = 3;
+
+let paddle = {
+  x: W / 2,
+  y: H - 38,
+  w: 150,
+  h: 14,
+  angle: 0
+};
+
+let ball = {
+  x: W / 2,
+  y: H - 60,
+  r: 9,
+  vx: 4.1,
+  vy: -4.6
+};
+
+let blocks = [];
+let targetHits = 40;
+let targetMax = 40;
+
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function makeBlocks() {
+
+  blocks = [];
+
+  const cols = 12;
+  const rows = 5;
+  const bw = 59;
+  const bh = 22;
+  const gap = 10;
+
+  const startX =
+    W / 2 - (cols * bw + (cols - 1) * gap) / 2;
+
+  const startY = 75;
+
+  for (let r = 0; r < rows; r++) {
+
+    for (let c = 0; c < cols; c++) {
+
+      let special = (r === 1 && c === 5);
+
+      blocks.push({
+        x: startX + c * (bw + gap),
+        y: startY + r * (bh + gap),
+        w: bw,
+        h: bh,
+        hp: special ? 3 : 1,
+        max: special ? 3 : 1,
+        special: special
+      });
+
+    }
+
+  }
+
+}
+
+function resetBall() {
+
+  ball.x = paddle.x;
+  ball.y = paddle.y - 22;
+
+  ball.vx = (Math.random() > 0.5 ? 1 : -1) * 3.6;
+  ball.vy = -4.8;
+
+}
+
+function resetGame() {
+
+  mode = 'front';
+  score = 0;
+  time = 60;
+  lives = 3;
+
+  targetHits = 40;
+  targetMax = 40;
+
+  paddle.x = W / 2;
+  paddle.angle = 0;
+
+  makeBlocks();
+  resetBall();
+
+  state = 'ready';
+  timerAcc = 0;
+
+  updateUI();
+
+  showOverlay(
+    'BLOCK CHALLENGE',
+    'タッチでバーを左右に動かしてボールを跳ね返そう。<br>白いブロックを全て消すと裏面へ。数字ブロックは3回ヒットで破壊。',
+    'ゲームスタート'
+  );
+
+}
+
+function updateUI() {
+
+  scoreEl.textContent = score;
+  timeEl.textContent = Math.max(0, Math.ceil(time));
+
+  modeEl.textContent = mode === 'front' ? '表面' : '裏面';
+
+  remainingEl.textContent =
+    mode === 'front' ? blocks.length : '中央ヒット ' + targetHits;
+
+  targetInfo.innerHTML =
+    mode === 'front'
+    ? '残りブロック <b id="remaining">' + blocks.length + '</b>'
+    : '中央ヒット <b>' + targetHits + '</b>';
+
+}
+
+function showOverlay(title, msg, button) {
+
+  overlay.classList.remove('hidden');
+
+  overlay.querySelector('h1').textContent = title;
+  overlay.querySelector('p').innerHTML = msg;
+
+  startBtn.textContent = button;
+
+}
+
+function hideOverlay() {
+  overlay.classList.add('hidden');
+}
+
+startBtn.addEventListener('click', () => {
+
+  if (state === 'ready' || state === 'over') {
+
+    state = 'playing';
+    hideOverlay();
+    lastTick = performance.now();
+
+  } else if (state === 'transition') {
+
+    mode = 'back';
+    state = 'playing';
+    hideOverlay();
+
+  }
+
+});
+
+document.getElementById('pauseBtn').addEventListener('click', () => {
+
+  if (state === 'playing') {
+
+    state = 'paused';
+
+    showOverlay(
+      'PAUSED',
+      '一時停止中。再開ボタンを押してください。',
+      '再開'
+    );
+
+  } else if (state === 'paused') {
+
+    state = 'playing';
+    hideOverlay();
+    lastTick = performance.now();
+
+  }
+
+});
+
+document.getElementById('resetBtn').addEventListener('click', resetGame);
+
+canvas.addEventListener('pointerdown', e => {
+
+  canvas.setPointerCapture(e.pointerId);
+  movePaddle(e);
+
+});
+
+canvas.addEventListener('pointermove', e => {
+
+  if (e.buttons || e.pointerType === 'touch') {
+    movePaddle(e);
+  }
+
+});
+
+function movePaddle(e) {
+
+  const rect = canvas.getBoundingClientRect();
+
+  paddle.x = clamp(
+    (e.clientX - rect.left) / rect.width * W,
+    paddle.w / 2,
+    W - paddle.w / 2
+  );
+
+  if (state === 'ready') {
+    resetBall();
+  }
+
+}
+
+function hitRectCircle(rect) {
+
+  const cx = clamp(ball.x, rect.x, rect.x + rect.w);
+  const cy = clamp(ball.y, rect.y, rect.y + rect.h);
+
+  const dx = ball.x - cx;
+  const dy = ball.y - cy;
+
+  if (dx * dx + dy * dy < ball.r * ball.r) {
+
+    if (Math.abs(dx) > Math.abs(dy)) {
+
+      ball.vx = dx > 0
+        ? Math.abs(ball.vx)
+        : -Math.abs(ball.vx);
+
+    } else {
+
+      ball.vy = dy > 0
+        ? Math.abs(ball.vy)
+        : -Math.abs(ball.vy);
+
+    }
+
+    return true;
+
+  }
+
+  return false;
+
+}
+
+function enterBack() {
+
+  mode = 'back';
+
+  targetMax = Math.floor(Math.random() * 41) + 14;
+  targetHits = targetMax;
+
+  state = 'playing';
+
+  updateUI();
+
+}
+
+function tick(dt) {
+
+  if (state !== 'playing') return;
+
+  timerAcc += dt;
+
+  if (timerAcc >= 1) {
+
+    time -= Math.floor(timerAcc);
+    timerAcc %= 1;
+
+    if (time <= 0) {
+
+      time = 0;
+      endGame(false);
+
+    }
+
+  }
+
+  ball.x += ball.vx;
+  ball.y += ball.vy;
+
+  if (ball.x < ball.r) {
+
+    ball.x = ball.r;
+    ball.vx = Math.abs(ball.vx);
+
+  }
+
+  if (ball.x > W - ball.r) {
+
+    ball.x = W - ball.r;
+    ball.vx = -Math.abs(ball.vx);
+
+  }
+
+  if (ball.y < ball.r) {
+
+    ball.y = ball.r;
+    ball.vy = Math.abs(ball.vy);
+
+  }
+
+  const px = paddle.x - paddle.w / 2;
+  const py = paddle.y;
+
+  if (
+    ball.vy > 0 &&
+    ball.y + ball.r >= py - paddle.h / 2 &&
+    ball.y - ball.r <= py + paddle.h / 2 &&
+    ball.x >= px - ball.r &&
+    ball.x <= px + paddle.w + ball.r
+  ) {
+
+    ball.y = py - paddle.h / 2 - ball.r;
+    ball.vy = -Math.abs(ball.vy);
+
+    let offset = (ball.x - paddle.x) / (paddle.w / 2);
+
+    ball.vx = clamp(offset * 5.2, -6.5, 6.5);
+    ball.vx += paddle.angle * 1.4;
+
+    score += 10;
+
+  }
+
+  if (ball.y > H + ball.r) {
+
+    lives--;
+
+    if (lives <= 0) {
+
+      endGame(false);
+
+    } else {
+
+      resetBall();
+
+    }
+
+  }
+
+  if (mode === 'front') {
+
+    for (let i = blocks.length - 1; i >= 0; i--) {
+
+      let b = blocks[i];
+
+      if (hitRectCircle(b)) {
+
+        b.hp--;
+
+        score += b.special ? 20 : 10;
+
+        if (b.hp <= 0) {
+          blocks.splice(i, 1);
+        }
+
+        break;
+
+      }
+
+    }
+
+    if (blocks.length === 0) {
+      enterBack();
+    }
+
+  } else {
+
+    const cx = W / 2;
+    const cy = H / 2;
+    const rr = 94;
+
+    const dx = ball.x - cx;
+    const dy = ball.y - cy;
+
+    const dist = Math.hypot(dx, dy);
+
+    if (
+      dist < rr + ball.r &&
+      dist > rr - ball.r &&
+      ball.vx * dx + ball.vy * dy < 0
+    ) {
+
+      targetHits--;
+      score += 25;
+
+      const nx = dx / (dist || 1);
+      const ny = dy / (dist || 1);
+
+      const dot = ball.vx * nx + ball.vy * ny;
+
+      ball.vx -= 2 * dot * nx;
+      ball.vy -= 2 * dot * ny;
+
+      ball.x = cx + nx * (rr + ball.r + 1);
+      ball.y = cy + ny * (rr + ball.r + 1);
+
+      if (targetHits <= 0) {
+        endGame(true);
+      }
+
+    }
+
+  }
+
+  updateUI();
+
+}
+
+function endGame(win) {
+
+  state = 'over';
+
+  showOverlay(
+    win ? 'CLEAR!' : 'GAME OVER',
+    win
+      ? 'ターゲットを規定回数ヒット！<br>最終スコア：' + score
+      : '残機または制限時間が終了しました。<br>最終スコア：' + score,
+    'もう一度'
+  );
+
+}
+
+function draw() {
+
+  ctx.clearRect(0, 0, W, H);
+
+  const grad = ctx.createLinearGradient(0, 0, 0, H);
+
+  grad.addColorStop(0, '#111a29');
+  grad.addColorStop(1, '#070a11');
+
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.strokeStyle = '#253247';
+  ctx.lineWidth = 1;
+
+  for (let x = 0; x < W; x += 48) {
+
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    ctx.lineTo(x, H);
+    ctx.stroke();
+
+  }
+
+  for (let y = 0; y < H; y += 48) {
+
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+
+  }
+
+  ctx.strokeStyle = '#75839a';
+  ctx.lineWidth = 3;
+
+  ctx.strokeRect(8, 8, W - 16, H - 16);
+
+  if (mode === 'front') {
+
+    blocks.forEach(b => {
+
+      ctx.fillStyle = b.special ? '#f0b94b' : '#edf2f8';
+
+      ctx.shadowColor = b.special ? '#f0b94b' : '#fff';
+      ctx.shadowBlur = 8;
+
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+
+      ctx.shadowBlur = 0;
+
+      if (b.special) {
+
+        ctx.fillStyle = '#222';
+        ctx.font = 'bold 20px system-ui';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.fillText(
+          b.hp,
+          b.x + b.w / 2,
+          b.y + b.h / 2
+        );
+
+      }
+
+    });
+
+    ctx.fillStyle = '#8bdcff';
+    ctx.font = 'bold 20px system-ui';
+    ctx.textAlign = 'center';
+
+    ctx.fillText('SURFACE', W / 2, 38);
+
+  } else {
+
+    ctx.fillStyle = '#8bdcff';
+    ctx.font = 'bold 20px system-ui';
+    ctx.textAlign = 'center';
+
+    ctx.fillText('BACK SIDE', W / 2, 38);
+
+    const cx = W / 2;
+    const cy = H / 2;
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 100, 0, Math.PI * 2);
+
+    ctx.fillStyle = '#17243a';
+    ctx.fill();
+
+    ctx.lineWidth = 7;
+    ctx.strokeStyle = '#8bdcff';
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(cx, cy, 82, 0, Math.PI * 2);
+
+    ctx.strokeStyle = '#425b7c';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    ctx.fillStyle = '#fff';
+    ctx.font = 'bold 82px system-ui';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    ctx.fillText(targetHits, cx, cy);
+
+    ctx.fillStyle = '#a9b9d0';
+    ctx.font = '20px system-ui';
+
+    ctx.fillText('HITS LEFT', cx, cy + 62);
+
+  }
+
+  ctx.save();
+
+  ctx.translate(paddle.x, paddle.y);
+  ctx.rotate(paddle.angle);
+
+  ctx.fillStyle = '#7ee0ff';
+  ctx.shadowColor = '#7ee0ff';
+  ctx.shadowBlur = 16;
+
+  roundRect(
+    ctx,
+    -paddle.w / 2,
+    -paddle.h / 2,
+    paddle.w,
+    paddle.h,
+    7
+  );
+
+  ctx.fill();
+  ctx.shadowBlur = 0;
+
+  ctx.restore();
+
+  ctx.beginPath();
+
+  ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+
+  ctx.fillStyle = '#fff';
+  ctx.shadowColor = '#fff';
+  ctx.shadowBlur = 14;
+
+  ctx.fill();
+
+  ctx.shadowBlur = 0;
+
+  ctx.fillStyle = '#d5deed';
+  ctx.font = '17px system-ui';
+  ctx.textAlign = 'left';
+
+  ctx.fillText('LIVES ' + lives, 28, H - 25);
+
+  if (state === 'ready') {
+
+    ctx.fillStyle = '#ffffff90';
+    ctx.textAlign = 'center';
+    ctx.font = '20px system-ui';
+
+    ctx.fillText(
+      'タッチしてバーを動かす',
+      W / 2,
+      H - 85
+    );
+
+  }
+
+}
+
+function roundRect(c, x, y, w, h, r) {
+
+  c.beginPath();
+
+  c.moveTo(x + r, y);
+
+  c.arcTo(x + w, y, x + w, y + h, r);
+  c.arcTo(x + w, y + h, x, y + h, r);
+  c.arcTo(x, y + h, x, y, r);
+  c.arcTo(x, y, x + w, y, r);
+
+  c.closePath();
+
+}
+
+function frame(now) {
+
+  let dt = Math.min((now - lastTick) / 1000, .03);
+
+  lastTick = now;
+
+  tick(dt);
+  draw();
+
+  requestAnimationFrame(frame);
+
+}
+
+resetGame();
+requestAnimationFrame(frame);
+
+})();
+</script>
+
+</body>
+</html>
