@@ -13,10 +13,10 @@ button{border:1px solid #a6b68a;background:#384638;color:#e0e8bb;padding:12px 26
 <script>
 (()=>{const c=document.getElementById('game'),x=c.getContext('2d'),ov=document.getElementById('overlay'),btn=document.getElementById('startBtn');const W=742,H=512;let state='ready',score=0,time=60,lives=3,hp=3,ball={x:370,y:420,vx:2.4,vy:-3.2,r:4},bar={x:370,y:430,w:130,angle:0},timer=0,prev=0;
 const shapes=[
-{t:'barscircle',x:118,y:160},{t:'circle',x:620,y:130,r:22},
-{t:'plus',x:272,y:147},{t:'cross',x:465,y:147},
-{t:'box',x:370,y:146,w:110,h:122},{t:'slant',x:370,y:258},
-{t:'triangle',x:178,y:280},{t:'triangle',x:560,y:280},
+{t:'barscircle',x:118,y:160},{t:'circle',x:620,y:130,r:22,yellow:true},
+{t:'plus',x:272,y:147,yellow:true},{t:'cross',x:465,y:147,yellow:true},
+{t:'box',x:370,y:146,w:110,h:122,yellow:true},{t:'slant',x:370,y:258,yellow:true},
+{t:'triangle',x:178,y:280,yellow:true},{t:'triangle',x:560,y:280,yellow:true},
 {t:'bars',x:180,y:350},{t:'bars',x:430,y:350},{t:'slant',x:530,y:270}
 ];
 function drawFrame(){x.strokeStyle='#9aa887';x.lineWidth=3;x.strokeRect(7,7,W-14,H-14);x.lineWidth=2;
@@ -26,18 +26,18 @@ x.fillStyle='#b1bd9b';x.font='12px monospace';x.textAlign='center';x.fillText('�
 x.fillText('◈ SCORE',310,39);x.font='30px monospace';x.fillText(String(score).padStart(3,'0'),390,39);x.font='15px monospace';x.fillText('/100',420,39);
 x.font='12px monospace';x.fillText('◈ TIME',495,39);x.font='30px monospace';x.fillText(time.toFixed(2),565,39)}
 function lineRect(a,b,w,h){x.strokeRect(a-w/2,b-h/2,w,h)}
-function objectDraw(o){x.save();x.strokeStyle='#b4c59a';x.fillStyle='#aaba8d';x.lineWidth=3;
+function objectDraw(o){x.save();x.strokeStyle=(o.yellow?'#f4ed00':'#f5f5f5');x.fillStyle=(o.yellow?'#f4ed00':'#f5f5f5');x.lineWidth=3;
 if(o.t==='circle'){x.beginPath();x.arc(o.x,o.y,o.r,0,Math.PI*2);x.stroke()}
 if(o.t==='barscircle'){lineRect(o.x,101,62,20);lineRect(o.x-64,121,62,20);lineRect(o.x+64,121,62,20);lineRect(o.x-64,153,62,20);lineRect(o.x+64,153,62,20);lineRect(o.x,185,62,20);x.beginPath();x.arc(o.x,o.y,22,0,Math.PI*2);x.stroke()}
 if(o.t==='bars'){for(let i=0;i<4;i++)lineRect(o.x+(i%2)*62-31,o.y+Math.floor(i/2)*21,62,20);lineRect(o.x+31,o.y-21,62,20)}
-if(o.t==='box'){x.fillStyle='#b2c59b22';x.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);x.strokeRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);x.fillStyle='#9eae8a';x.fillRect(o.x-54,o.y-45,108,90);x.strokeRect(o.x-54,o.y-45,108,90);x.fillStyle='#b2c59b';x.font='bold 34px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(hp,o.x,o.y)}
+if(o.t==='box'){x.fillStyle='#f4ed0022';x.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);x.strokeRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);x.fillStyle='#f5f5f5';x.fillRect(o.x-54,o.y-45,108,90);x.strokeRect(o.x-54,o.y-45,108,90);x.fillStyle='#b2c59b';x.font='bold 34px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(hp,o.x,o.y)}
 if(o.t==='plus'||o.t==='cross'){x.translate(o.x,o.y);x.rotate(o.t==='cross'?Math.PI/4:.25);lineRect(0,0,24,64);lineRect(0,0,64,24)}
 if(o.t==='slant'){x.translate(o.x,o.y);x.rotate(-.75);lineRect(0,0,20,66);x.beginPath();x.arc(0,0,4,0,Math.PI*2);x.stroke()}
 if(o.t==='triangle'){x.beginPath();x.moveTo(o.x,o.y-23);x.lineTo(o.x+22,o.y+18);x.lineTo(o.x-22,o.y+18);x.closePath();x.stroke()}
 x.restore()}
 function draw(){x.fillStyle='#30202e';x.fillRect(0,0,W,H);drawFrame();shapes.forEach(objectDraw);
-x.save();x.translate(bar.x,bar.y);x.rotate(bar.angle);x.fillStyle='#a9c59a';x.fillRect(-bar.w/2,-4,bar.w,8);x.strokeStyle='#d3dfb2';x.lineWidth=2;x.strokeRect(-bar.w/2,-4,bar.w,8);x.restore();
-x.beginPath();x.arc(ball.x,ball.y,ball.r,0,Math.PI*2);x.fillStyle='#d8e5ae';x.fill();
+x.save();x.translate(bar.x,bar.y);x.rotate(bar.angle);x.fillStyle='#f5f5f5';x.fillRect(-bar.w/2,-4,bar.w,8);x.strokeStyle='#f5f5f5';x.lineWidth=2;x.strokeRect(-bar.w/2,-4,bar.w,8);x.restore();
+x.beginPath();x.arc(ball.x,ball.y,ball.r,0,Math.PI*2);x.fillStyle='#f5f5f5';x.fill();
 if(state==='ready'){x.fillStyle='#c5d2a5';x.font='16px sans-serif';x.textAlign='center';x.fillText('タッチして操作棒を動かす',W/2,H-22)}}
 function start(){state='playing';ov.classList.add('hidden');prev=performance.now()}
 btn.onclick=()=>{if(state==='ready'||state==='over'){if(state==='over'){score=0;time=60;lives=3;hp=3;ball={x:370,y:420,vx:2.4,vy:-3.2}}start()}else if(state==='paused'){start()}};
