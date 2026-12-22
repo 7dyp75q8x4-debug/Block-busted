@@ -21,10 +21,10 @@ function cross(x,y,a){g.save();g.translate(x,y);g.rotate(a);yellowBlock(-17,-54,
 function bar(x,y,a){g.save();g.translate(x,y);g.rotate(a);yellowBlock(-70,-16,140,32);g.fillStyle=WH;g.beginPath();g.arc(0,0,11,0,Math.PI*2);g.fill();g.fillStyle='#000';g.beginPath();g.arc(0,0,5,0,Math.PI*2);g.fill();g.restore()}
 function side(cx,cy){whiteBlock(cx-72,cy-122,144,36);whiteBlock(cx-208,cy-86,136,36);whiteBlock(cx+72,cy-86,136,36);whiteBlock(cx-208,cy-19,136,36);whiteBlock(cx+72,cy-19,136,36);whiteBlock(cx-208,cy+50,136,36);whiteBlock(cx+72,cy+50,136,36);whiteBlock(cx-72,cy+84,144,36)}
 function field(){
- // Symmetric placement, measured against the supplied reference canvas
+ // left/right clusters mirrored from the reference image
  side(292,292);side(1378,292);
  checkerCircle(292,292,37);checkerCircle(1378,292,37);
- // Center checker backing is four exposed corner/side sections, not a full solid panel
+ // center yellow checker frame behind the black numbered target
  yellowBlock(710,170,94,90);yellowBlock(844,170,94,90);
  yellowBlock(710,306,94,90);yellowBlock(844,306,94,90);
  whiteBlock(752,204,146,158);
@@ -32,14 +32,14 @@ function field(){
  for(let xx=770;xx<887;xx+=24)for(let yy=220;yy<346;yy+=22)dot(xx,yy,3);
  g.fillStyle='#000';g.fillRect(791,251,68,68);
  g.fillStyle=WH;g.font='bold 62px Arial';g.textAlign='center';g.fillText(hp,825,302);
- // X-shaped side obstacles, shorter arms and thin checker outline
+ // X's are compact, with arms matching the central target's narrow spacing
  cross(625,275,Math.PI*.22+Math.sin(anim*.7)*.12);
  cross(1025,275,-Math.PI*.22-Math.sin(anim*.7)*.12);
  triangle(430,500+Math.sin(anim*1.1)*18);triangle(1218,500+Math.sin(anim*1.1)*18);
  bar(824,470,-.62+Math.sin(anim*.8)*.18);
- // bottom bank: exact mirrored staircase, 11 / 9 / 7 / 3 / 1 rows
+ // bottom brick formation; each row is mirrored about x=835
  const rows=[
- {y:665,x:[77,212,347,482,617,752,887,1022,1157,1292,1427],yellow:[482,1022]},
+ {y:665,x:[77,212,347,482,1022,1157,1292,1427],yellow:[482,1022]},
  {y:630,x:[212,347,482,617,752,887,1022,1157,1292],yellow:[212,1292]},
  {y:596,x:[347,482,617,752,887,1022,1157],yellow:[]},
  {y:562,x:[617,752,887],yellow:[617,887]}
