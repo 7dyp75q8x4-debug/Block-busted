@@ -3,52 +3,49 @@
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#160f19;touch-action:none;font-family:Arial,"Noto Sans JP",sans-serif}
 #app{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:8px}
-#gameWrap{width:min(100vw - 16px,calc((100dvh - 16px)*1.45));aspect-ratio:742/512;position:relative;overflow:hidden;background:#2b1d2b;border:0}
+#gameWrap{width:min(100vw - 16px,calc((100dvh - 16px)*1.45));aspect-ratio:742/512;position:relative;overflow:hidden;background:#000}
 canvas{width:100%;height:100%;display:block}
-#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#d6dfad;background:#241827ed;padding:18px;gap:12px}
-#overlay h1{font-size:clamp(23px,5vw,42px);letter-spacing:.16em;margin:0}#overlay p{font-size:clamp(12px,2.4vw,19px);line-height:1.7;margin:0;color:#c9d3a0}
-button{border:1px solid #a6b68a;background:#384638;color:#e0e8bb;padding:12px 26px;font-size:17px;letter-spacing:.08em}
+#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;background:#160f19ed;padding:18px;gap:12px}
+#overlay h1{font-size:clamp(23px,5vw,42px);letter-spacing:.16em;margin:0}#overlay p{font-size:clamp(12px,2.4vw,19px);line-height:1.7;margin:0;color:#eee}
+button{border:1px solid #fff;background:#222;color:#fff;padding:12px 26px;font-size:17px;letter-spacing:.08em}
 .hidden{display:none!important}
-</style></head><body><div id="app"><div id="gameWrap"><canvas id="game" width="742" height="512"></canvas><div id="overlay"><h1>ブロック崩し</h1><p>操作棒の両端を握り、画面上のバーを動かせ。<br>制限時間内にボールを落とさずにすべてのブロックを崩せ。</p><button id="startBtn">ゲーム開始</button></div></div></div>
+</style></head><body><div id="app"><div id="gameWrap"><canvas id="game" width="1638" height="918"></canvas><div id="overlay"><h1>BLOCK BUSTED</h1><p>スタートボタンを押すとカウントダウン開始</p><button id="startBtn">スタート</button></div></div></div>
 <script>
-(()=>{const c=document.getElementById('game'),x=c.getContext('2d'),ov=document.getElementById('overlay'),btn=document.getElementById('startBtn');const W=742,H=512;let state='ready',score=0,time=60,lives=3,hp=3,ball={x:370,y:420,vx:2.4,vy:-3.2,r:4},bar={x:370,y:430,w:130,angle:0},timer=0,prev=0,animTime=0,countdown=10;
-const shapes=[
-{t:'barscircle',x:118,y:160},{t:'circle',x:620,y:130,r:22,yellow:true},
-{t:'plus',x:272,y:147,yellow:true},{t:'cross',x:465,y:147,yellow:true},
-{t:'box',x:370,y:146,w:110,h:122,yellow:true},{t:'slant',x:370,y:258,yellow:true},
-{t:'triangle',x:178,y:280,yellow:true},{t:'triangle',x:560,y:280,yellow:true},
-{t:'bars',x:180,y:350},{t:'bars',x:430,y:350},{t:'slant',x:530,y:270}
-];
-function drawFrame(){x.strokeStyle='#9aa887';x.lineWidth=3;x.strokeRect(7,7,W-14,H-14);x.lineWidth=2;
-const corners=[[7,7,1,1],[W-7,7,-1,1],[7,H-7,1,-1],[W-7,H-7,-1,-1]];
-corners.forEach(([a,b,s,t])=>{x.beginPath();x.moveTo(a,b+42*t);x.lineTo(a,b);x.lineTo(a+42*s,b);x.stroke();x.beginPath();x.moveTo(a+9*s,b+9*t);x.lineTo(a+25*s,b+9*t);x.lineTo(a+25*s,b+25*t);x.lineTo(a+9*s,b+25*t);x.closePath();x.stroke()});
-x.fillStyle='#b1bd9b';x.font='12px monospace';x.textAlign='center';x.fillText('◈ BALL',205,39);for(let i=0;i<3;i++){x.beginPath();x.arc(225+i*17,37,5,0,Math.PI*2);x.fillStyle=i<lives?'#b8c9a3':'#554b55';x.fill()}
-x.fillText('◈ SCORE',310,39);x.font='30px monospace';x.fillText(String(score).padStart(3,'0'),390,39);x.font='15px monospace';x.fillText('/100',420,39);
-x.font='12px monospace';x.fillText('◈ TIME',495,39);x.font='30px monospace';x.fillText(time.toFixed(2),565,39)}
-function lineRect(a,b,w,h){x.strokeRect(a-w/2,b-h/2,w,h)}
-function objectDraw(o){x.save();let t=animTime; if(o.t==='circle'){o.y=160+Math.sin(t*1.45)*32;} if(o.t==='plus'||o.t==='cross'){o.rot=(o.t==='cross'?Math.PI/4:.25)+Math.sin(t*1.1)*.42;} if(o.t==='triangle'){o.y=280+Math.sin(t*1.7)*18;} if(o.t==='slant'){o.rot=-.75+Math.sin(t*1.35)*.36;} x.strokeStyle=(o.yellow?'#f4ed00':'#f5f5f5');x.fillStyle=(o.yellow?'#f4ed00':'#f5f5f5');x.lineWidth=3;
-if(o.t==='circle'){x.beginPath();x.arc(o.x,o.y,o.r,0,Math.PI*2);x.stroke()}
-if(o.t==='barscircle'){lineRect(o.x,101,62,20);lineRect(o.x-64,121,62,20);lineRect(o.x+64,121,62,20);lineRect(o.x-64,153,62,20);lineRect(o.x+64,153,62,20);lineRect(o.x,185,62,20);x.beginPath();x.arc(o.x,o.y,22,0,Math.PI*2);x.stroke()}
-if(o.t==='bars'){for(let i=0;i<4;i++)lineRect(o.x+(i%2)*62-31,o.y+Math.floor(i/2)*21,62,20);lineRect(o.x+31,o.y-21,62,20)}
-if(o.t==='box'){x.fillStyle='#f4ed0022';x.fillRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);x.strokeRect(o.x-o.w/2,o.y-o.h/2,o.w,o.h);x.fillStyle='#f5f5f5';x.fillRect(o.x-54,o.y-45,108,90);x.strokeRect(o.x-54,o.y-45,108,90);x.fillStyle='#b2c59b';x.font='bold 34px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(hp,o.x,o.y)}
-if(o.t==='plus'||o.t==='cross'){x.translate(o.x,o.y);x.rotate(o.rot??(o.t==='cross'?Math.PI/4:.25));lineRect(0,0,24,64);lineRect(0,0,64,24)}
-if(o.t==='slant'){x.translate(o.x,o.y);x.rotate(o.rot??-.75);lineRect(0,0,20,66);x.beginPath();x.arc(0,0,4,0,Math.PI*2);x.stroke()}
-if(o.t==='triangle'){x.beginPath();x.moveTo(o.x,o.y-23);x.lineTo(o.x+22,o.y+18);x.lineTo(o.x-22,o.y+18);x.closePath();x.stroke()}
-x.restore()}
-function draw(){x.fillStyle='#30202e';x.fillRect(0,0,W,H);drawFrame();shapes.forEach(o=>objectDraw({...o}));
-x.save();x.translate(bar.x,bar.y);x.rotate(bar.angle);x.fillStyle='#f5f5f5';x.fillRect(-bar.w/2,-4,bar.w,8);x.strokeStyle='#f5f5f5';x.lineWidth=2;x.strokeRect(-bar.w/2,-4,bar.w,8);x.restore();
-x.beginPath();x.arc(ball.x,ball.y,ball.r,0,Math.PI*2);x.fillStyle='#f5f5f5';x.fill();
-if(state==='ready'){x.fillStyle='#c5d2a5';x.font='16px sans-serif';x.textAlign='center';x.fillText('タッチして操作棒を動かす',W/2,H-22)} if(state==='countdown'){x.fillStyle='#d8e5ae';x.font='bold 76px monospace';x.textAlign='center';x.textBaseline='middle';x.fillText(Math.max(1,Math.ceil(countdown)),W/2,H/2)}}
-function start(){state='countdown';countdown=10;animTime=0;ov.classList.add('hidden');prev=performance.now()}
-btn.onclick=()=>{if(state==='ready'||state==='over'){if(state==='over'){score=0;time=60;lives=3;hp=3;ball={x:370,y:420,vx:2.4,vy:-3.2}}start()}else if(state==='paused'){start()}};
-function move(e){let r=c.getBoundingClientRect();bar.x=Math.max(70,Math.min(W-70,(e.clientX-r.left)/r.width*W));if(state==='ready'){ball.x=bar.x;ball.y=bar.y-12}}
+(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d'),ov=document.getElementById('overlay'),btn=document.getElementById('startBtn');const W=1638,H=918;let state='ready',score=0,time=60,lives=3,hp=3,ball={x:819,y:720,vx:3.4,vy:-5.1,r:13},paddle={x:819,y:812,w:242,h:16},animTime=0,countdown=3,last=0;
+const white='#f7f7f7',yellow='#fff000';
+function rect(x,y,w,h,color=white,fill=false){ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=6;if(fill)ctx.fillRect(x,y,w,h);else ctx.strokeRect(x,y,w,h)}
+function dottedRect(x,y,w,h,color){rect(x,y,w,h,color);ctx.fillStyle=color;for(let a=x+14;a<x+w-8;a+=25)for(let b=y+13;b<y+h-7;b+=24){ctx.beginPath();ctx.arc(a,b,3.5,0,Math.PI*2);ctx.fill()}}
+function checkerRect(x,y,w,h){rect(x,y,w,h,yellow);ctx.fillStyle=yellow;const s=14;for(let r=0;r<Math.ceil(h/s);r++)for(let col=0;col<Math.ceil(w/s);col++)if((r+col)%2===0)ctx.fillRect(x+col*s,y+r*s,s-1,s-1)}
+function frame(){ctx.strokeStyle=white;ctx.lineWidth=6;ctx.strokeRect(12,12,W-24,H-24);ctx.beginPath();ctx.moveTo(12,300);ctx.lineTo(12,95);ctx.lineTo(105,12);ctx.lineTo(340,12);ctx.moveTo(W-12,300);ctx.lineTo(W-12,95);ctx.lineTo(W-105,12);ctx.lineTo(W-340,12);ctx.moveTo(12,H-300);ctx.lineTo(12,H-95);ctx.lineTo(105,H-12);ctx.lineTo(340,H-12);ctx.moveTo(W-12,H-300);ctx.lineTo(W-12,H-95);ctx.lineTo(W-105,H-12);ctx.lineTo(W-340,H-12);ctx.stroke();ctx.fillStyle=white;for(let i=0;i<20;i++){ctx.beginPath();ctx.arc(370+i*48,12,5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(370+i*48,H-12,5,0,Math.PI*2);ctx.fill()}for(let y=330;y<600;y+=48){ctx.beginPath();ctx.arc(12,y,5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(W-12,y,5,0,Math.PI*2);ctx.fill()}}
+function hud(){ctx.fillStyle=white;ctx.font='bold 40px Arial';ctx.textAlign='left';ctx.fillText('◇ BALL',295,85);for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(438+i*42,75,14,0,Math.PI*2);ctx.fillStyle=i<lives?white:'#444';ctx.fill()}ctx.fillStyle=white;ctx.fillText('◇ SCORE',650,85);ctx.font='bold 95px Arial';ctx.fillText(String(score),960,120);ctx.font='bold 40px Arial';ctx.fillText('◇ TIMER',1110,85);ctx.font='bold 95px Arial';ctx.fillText(time.toFixed(2),1280,120)}
+function block(x,y,w=135,h=36,color=white){dottedRect(x,y,w,h,color)}
+function movingObjects(){let t=animTime;
+ // Symmetrical side formations: fixed white blocks, moving yellow circles at their centers
+ for(let side of [0,1]){let cx=side?1358:280;block(cx-72,170,144,36);block(cx-208,208,136,36);block(cx-72,208,144,36);block(cx+72,208,136,36);block(cx-208,275,136,36);block(cx+72,275,136,36);block(cx-208,344,136,36);block(cx+72,344,136,36);block(cx-72,378,144,36);
+ ctx.strokeStyle=yellow;ctx.lineWidth=6;ctx.beginPath();ctx.arc(cx,290+Math.sin(t*1.1)*24,38,0,Math.PI*2);ctx.stroke();checkerCircle(cx,290+Math.sin(t*1.1)*24,34)}
+ // center 3 block and checker backing
+ checkerRect(710,170,94,90);checkerRect(844,170,94,90);checkerRect(710,306,228,90);checkerRect(844,306,94,90);
+ dottedRect(752,204,146,158,white);ctx.fillStyle='#000';ctx.fillRect(786,250,78,66);ctx.fillStyle=white;ctx.font='bold 68px Arial';ctx.textAlign='center';ctx.fillText(hp,825,305);
+ // yellow rotating Xs, matching the reference scale
+ plus(625,275,t*0.45,yellow);plus(1012,275,-t*0.45,yellow);
+ // two yellow triangles moving vertically, symmetric
+ triangle(430,475+Math.sin(t*1.3)*22,yellow);triangle(1208,475+Math.sin(t*1.3)*22,yellow);
+ // central yellow tilting seesaw
+ ctx.save();ctx.translate(819,450);ctx.rotate(-.62+Math.sin(t*1.0)*.25);checkerBar(-70,-16,140,32);ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fillStyle='#000';ctx.fill();ctx.strokeStyle=yellow;ctx.lineWidth=5;ctx.stroke();ctx.restore();
+ // symmetric stepped bottom block bank, every ordinary block same size
+ const rows=[{y:665,cols:[2,3,4,5,6,7,8,9]},{y:630,cols:[3,4,5,6,7,8]},{y:595,cols:[4,5,6,7]}];
+ rows.forEach(row=>row.cols.forEach(col=>{let xx=col*135+144;let yy=row.y;let special=(row.y===665&&(col===4||col===7))||(row.y===630&&(col===3||col===8));if(special)checkerRect(xx,yy,135,36);else block(xx,yy,135,36)}));
+}
+function checkerCircle(cx,cy,r){ctx.fillStyle=yellow;for(let y=-r;y<r;y+=10)for(let x=-r;x<r;x+=10)if((Math.floor((x+r)/10)+Math.floor((y+r)/10))%2===0&&x*x+y*y<r*r){ctx.fillRect(cx+x,cy+y,9,9)}}
+function plus(cx,cy,rot,color){ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);rect(-19,-64,38,128,color);rect(-64,-19,128,38,color);ctx.restore()}
+function triangle(cx,cy,color){ctx.beginPath();ctx.moveTo(cx,cy-40);ctx.lineTo(cx+42,cy+34);ctx.lineTo(cx-42,cy+34);ctx.closePath();ctx.strokeStyle=color;ctx.lineWidth=6;ctx.stroke();ctx.fillStyle=color;for(let yy=cy-30;yy<cy+28;yy+=12)for(let xx=cx-35;xx<cx+35;xx+=12)if((Math.floor(xx/12)+Math.floor(yy/12))%2===0)ctx.fillRect(xx,yy,6,6)}
+function checkerBar(x,y,w,h){ctx.strokeStyle=yellow;ctx.lineWidth=5;ctx.strokeRect(x,y,w,h);ctx.fillStyle=yellow;for(let xx=x+4;xx<x+w-4;xx+=12)for(let yy=y+4;yy<y+h-4;yy+=12)if((Math.floor(xx/12)+Math.floor(yy/12))%2===0)ctx.fillRect(xx,yy,10,10)}
+function draw(){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);frame();hud();movingObjects();ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fillStyle=white;ctx.fill();ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r*2.1,0,Math.PI*2);ctx.strokeStyle=white;ctx.lineWidth=5;ctx.stroke();ctx.fillStyle=white;ctx.fillRect(paddle.x-paddle.w/2,paddle.y,paddle.w,paddle.h);if(state==='countdown'){ctx.fillStyle=white;ctx.font='bold 140px Arial';ctx.textAlign='center';ctx.fillText(Math.ceil(countdown),W/2,H/2)}}
+function start(){state='countdown';countdown=3;animTime=0;ov.classList.add('hidden');last=performance.now()}
+btn.onclick=()=>{score=0;time=60;lives=3;hp=3;ball={x:819,y:720,vx:3.4,vy:-5.1,r:13};start()};
+function move(e){let r=c.getBoundingClientRect();paddle.x=Math.max(paddle.w/2+20,Math.min(W-paddle.w/2-20,(e.clientX-r.left)/r.width*W));if(state==='ready'){ball.x=paddle.x}}
 c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);move(e)});c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')move(e)});
-function tick(dt){if(state==='countdown'){countdown-=dt;if(countdown<=0){state='playing';time=60;ball={x:370,y:420,vx:2.4,vy:-3.2,r:4};}return}if(state!=='playing')return;animTime+=dt;time=Math.max(0,time-dt);ball.x+=ball.vx;ball.y+=ball.vy;if(ball.x<12||ball.x>W-12)ball.vx*=-1;if(ball.y<12)ball.vy*=-1;
-if(ball.y>bar.y-8&&ball.y<bar.y+8&&Math.abs(ball.x-bar.x)<bar.w/2+5&&ball.vy>0){ball.vy=-Math.abs(ball.vy);ball.vx=((ball.x-bar.x)/(bar.w/2))*3.8}
-if(ball.y>H){lives--;ball.x=bar.x;ball.y=bar.y-12;ball.vy=-3.2;ball.vx=Math.random()*3-1.5;if(lives<=0)end(false)}
-if(Math.hypot(ball.x-370,ball.y-146)<65&&hp>0){hp--;ball.vy*=-1;score=Math.min(100,score+10)}
-if(time<=0)end(false)}
-function end(win){state='over';ov.classList.remove('hidden');ov.querySelector('h1').textContent=win?'CLEAR':'GAME OVER';ov.querySelector('p').innerHTML='SCORE '+score+' / 100';btn.textContent='もう一度'}
-function frame(n){let dt=Math.min((n-prev)/1000,.04);prev=n;tick(dt);draw();requestAnimationFrame(frame)}draw();requestAnimationFrame(frame);
-})();
+function tick(dt){animTime+=dt;if(state==='countdown'){countdown-=dt;if(countdown<=0)state='playing';return}if(state!=='playing')return;time=Math.max(0,time-dt);ball.x+=ball.vx;ball.y+=ball.vy;if(ball.x<30||ball.x>W-30)ball.vx*=-1;if(ball.y<30)ball.vy*=-1;if(ball.y+ball.r>=paddle.y&&ball.y<paddle.y+paddle.h&&Math.abs(ball.x-paddle.x)<paddle.w/2&&ball.vy>0){ball.vy=-Math.abs(ball.vy);ball.vx=((ball.x-paddle.x)/(paddle.w/2))*4.4}if(ball.y>H-20){lives--;ball.x=paddle.x;ball.y=paddle.y-30;ball.vy=-5.1;ball.vx=2;if(lives<=0)finish()}if(ball.x>750&&ball.x<900&&ball.y>200&&ball.y<370&&hp>0){hp--;score+=10;ball.vy*=-1}if(time<=0)finish()}
+function finish(){state='over';ov.classList.remove('hidden');ov.querySelector('h1').textContent='GAME OVER';ov.querySelector('p').textContent='SCORE '+score;btn.textContent='もう一度'}
+function loop(n){let dt=Math.min((n-last)/1000,.04);last=n;tick(dt);draw();requestAnimationFrame(loop)}draw();requestAnimationFrame(loop)})();
 </script></body></html>
