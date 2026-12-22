@@ -1,51 +1,88 @@
 <!DOCTYPE html>
-<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>BLOCK BUSTED - 表面</title>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>BLOCK BUSTED - 表面再現</title>
 <style>
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#160f19;touch-action:none;font-family:Arial,"Noto Sans JP",sans-serif}
-#app{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:8px}
-#gameWrap{width:min(100vw - 16px,calc((100dvh - 16px)*1.45));aspect-ratio:742/512;position:relative;overflow:hidden;background:#000}
-canvas{width:100%;height:100%;display:block}
-#overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;background:#160f19ed;padding:18px;gap:12px}
-#overlay h1{font-size:clamp(23px,5vw,42px);letter-spacing:.16em;margin:0}#overlay p{font-size:clamp(12px,2.4vw,19px);line-height:1.7;margin:0;color:#eee}
-button{border:1px solid #fff;background:#222;color:#fff;padding:12px 26px;font-size:17px;letter-spacing:.08em}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#000;touch-action:none}
+#stage{width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:#000}
+#wrap{width:min(100vw,calc(100dvh * 1.775));aspect-ratio:1670/941;position:relative;background:#000}
+canvas{width:100%;height:100%;display:block;touch-action:none}
+#overlay{position:absolute;inset:0;background:#000e;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Arial,sans-serif;text-align:center}
+#overlay h1{font-size:clamp(24px,5vw,52px);letter-spacing:.16em;margin:0}
+#overlay p{font-size:clamp(12px,2.3vw,22px);margin:0}
+button{background:#000;color:#fff;border:2px solid #fff;padding:12px 28px;font-size:clamp(14px,2vw,22px);letter-spacing:.1em}
 .hidden{display:none!important}
-</style></head><body><div id="app"><div id="gameWrap"><canvas id="game" width="1638" height="918"></canvas><div id="overlay"><h1>BLOCK BUSTED</h1><p>スタートボタンを押すとカウントダウン開始</p><button id="startBtn">スタート</button></div></div></div>
+</style>
+</head>
+<body><div id="stage"><div id="wrap"><canvas id="game" width="1670" height="941"></canvas><div id="overlay"><h1>BLOCK BUSTED</h1><p>スタートを押すとカウントダウン</p><button id="start">START</button></div></div></div>
 <script>
-(()=>{const c=document.getElementById('game'),ctx=c.getContext('2d'),ov=document.getElementById('overlay'),btn=document.getElementById('startBtn');const W=1638,H=918;let state='ready',score=0,time=60,lives=3,hp=3,ball={x:819,y:720,vx:3.4,vy:-5.1,r:13},paddle={x:819,y:812,w:242,h:16},animTime=0,countdown=3,last=0;
-const white='#f7f7f7',yellow='#fff000';
-function rect(x,y,w,h,color=white,fill=false){ctx.strokeStyle=color;ctx.fillStyle=color;ctx.lineWidth=6;if(fill)ctx.fillRect(x,y,w,h);else ctx.strokeRect(x,y,w,h)}
-function dottedRect(x,y,w,h,color){rect(x,y,w,h,color);ctx.fillStyle=color;for(let a=x+14;a<x+w-8;a+=25)for(let b=y+13;b<y+h-7;b+=24){ctx.beginPath();ctx.arc(a,b,3.5,0,Math.PI*2);ctx.fill()}}
-function checkerRect(x,y,w,h){rect(x,y,w,h,yellow);ctx.fillStyle=yellow;const s=14;for(let r=0;r<Math.ceil(h/s);r++)for(let col=0;col<Math.ceil(w/s);col++)if((r+col)%2===0)ctx.fillRect(x+col*s,y+r*s,s-1,s-1)}
-function frame(){ctx.strokeStyle=white;ctx.lineWidth=6;ctx.strokeRect(12,12,W-24,H-24);ctx.beginPath();ctx.moveTo(12,300);ctx.lineTo(12,95);ctx.lineTo(105,12);ctx.lineTo(340,12);ctx.moveTo(W-12,300);ctx.lineTo(W-12,95);ctx.lineTo(W-105,12);ctx.lineTo(W-340,12);ctx.moveTo(12,H-300);ctx.lineTo(12,H-95);ctx.lineTo(105,H-12);ctx.lineTo(340,H-12);ctx.moveTo(W-12,H-300);ctx.lineTo(W-12,H-95);ctx.lineTo(W-105,H-12);ctx.lineTo(W-340,H-12);ctx.stroke();ctx.fillStyle=white;for(let i=0;i<20;i++){ctx.beginPath();ctx.arc(370+i*48,12,5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(370+i*48,H-12,5,0,Math.PI*2);ctx.fill()}for(let y=330;y<600;y+=48){ctx.beginPath();ctx.arc(12,y,5,0,Math.PI*2);ctx.fill();ctx.beginPath();ctx.arc(W-12,y,5,0,Math.PI*2);ctx.fill()}}
-function hud(){ctx.fillStyle=white;ctx.font='bold 40px Arial';ctx.textAlign='left';ctx.fillText('◇ BALL',295,85);for(let i=0;i<3;i++){ctx.beginPath();ctx.arc(438+i*42,75,14,0,Math.PI*2);ctx.fillStyle=i<lives?white:'#444';ctx.fill()}ctx.fillStyle=white;ctx.fillText('◇ SCORE',650,85);ctx.font='bold 95px Arial';ctx.fillText(String(score),960,120);ctx.font='bold 40px Arial';ctx.fillText('◇ TIMER',1110,85);ctx.font='bold 95px Arial';ctx.fillText(time.toFixed(2),1280,120)}
-function block(x,y,w=135,h=36,color=white){dottedRect(x,y,w,h,color)}
-function movingObjects(){let t=animTime;
- // Symmetrical side formations: fixed white blocks, moving yellow circles at their centers
- for(let side of [0,1]){let cx=side?1358:280;block(cx-72,170,144,36);block(cx-208,208,136,36);block(cx-72,208,144,36);block(cx+72,208,136,36);block(cx-208,275,136,36);block(cx+72,275,136,36);block(cx-208,344,136,36);block(cx+72,344,136,36);block(cx-72,378,144,36);
- ctx.strokeStyle=yellow;ctx.lineWidth=6;ctx.beginPath();ctx.arc(cx,290+Math.sin(t*1.1)*24,38,0,Math.PI*2);ctx.stroke();checkerCircle(cx,290+Math.sin(t*1.1)*24,34)}
- // center 3 block and checker backing
- checkerRect(710,170,94,90);checkerRect(844,170,94,90);checkerRect(710,306,228,90);checkerRect(844,306,94,90);
- dottedRect(752,204,146,158,white);ctx.fillStyle='#000';ctx.fillRect(786,250,78,66);ctx.fillStyle=white;ctx.font='bold 68px Arial';ctx.textAlign='center';ctx.fillText(hp,825,305);
- // yellow rotating Xs, matching the reference scale
- plus(625,275,t*0.45,yellow);plus(1012,275,-t*0.45,yellow);
- // two yellow triangles moving vertically, symmetric
- triangle(430,475+Math.sin(t*1.3)*22,yellow);triangle(1208,475+Math.sin(t*1.3)*22,yellow);
- // central yellow tilting seesaw
- ctx.save();ctx.translate(819,450);ctx.rotate(-.62+Math.sin(t*1.0)*.25);checkerBar(-70,-16,140,32);ctx.beginPath();ctx.arc(0,0,12,0,Math.PI*2);ctx.fillStyle='#000';ctx.fill();ctx.strokeStyle=yellow;ctx.lineWidth=5;ctx.stroke();ctx.restore();
- // symmetric stepped bottom block bank, every ordinary block same size
- const rows=[{y:665,cols:[2,3,4,5,6,7,8,9]},{y:630,cols:[3,4,5,6,7,8]},{y:595,cols:[4,5,6,7]}];
- rows.forEach(row=>row.cols.forEach(col=>{let xx=col*135+144;let yy=row.y;let special=(row.y===665&&(col===4||col===7))||(row.y===630&&(col===3||col===8));if(special)checkerRect(xx,yy,135,36);else block(xx,yy,135,36)}));
+(()=>{
+const canvas=document.getElementById('game'),g=canvas.getContext('2d'),overlay=document.getElementById('overlay'),startBtn=document.getElementById('start');
+const W=1670,H=941,WHITE='#f5f5f5',YELLOW='#fff000';
+let mode='ready',count=3,elapsed=0,time=60,score=0,lives=3,centerHP=3,last=0;
+let ball={x:824,y:730,vx:3.2,vy:-5.1,r:12},paddle={x:824,y:822,w:244,h:17};
+function line(points,color=WHITE,width=5){g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.moveTo(points[0][0],points[0][1]);for(let i=1;i<points.length;i++)g.lineTo(points[i][0],points[i][1]);g.stroke()}
+function frame(){
+ g.strokeStyle=WHITE;g.lineWidth=5;
+ // angular ornamental outer border, with deliberate gaps along top and lower edge
+ line([[12,300],[12,96],[98,12],[345,12]],WHITE,5);line([[1325,12],[1572,12],[1658,96],[1658,300]],WHITE,5);
+ line([[12,615],[12,844],[98,929],[122,929]],WHITE,5);line([[1548,929],[1572,929],[1658,844],[1658,615]],WHITE,5);
+ line([[34,292],[34,112],[112,34],[1558,34],[1636,112],[1636,292]],WHITE,5);
+ line([[34,618],[34,829],[112,907],[1558,907],[1636,829],[1636,618]],WHITE,5);
+ // top/bottom dotted trims and side studs
+ g.fillStyle=WHITE;for(let x=372;x<=1300;x+=36){dot(x,12,5);dot(x,929,5)}
+ for(let y=328;y<=590;y+=48){dot(12,y,5);dot(1658,y,5)}
+ // corner geometric details
+ for(const sx of [0,1])for(const sy of [0,1]){g.save();g.translate(sx?1658:12,sy?929:12);g.scale(sx?-1:1,sy?-1:1);line([[0,0],[85,0],[0,85],[0,0]],WHITE,5);line([[18,18],[58,18],[18,58],[18,18]],WHITE,4);line([[40,0],[40,40],[0,40]],WHITE,4);dot(65,65,5);g.restore()}
 }
-function checkerCircle(cx,cy,r){ctx.fillStyle=yellow;for(let y=-r;y<r;y+=10)for(let x=-r;x<r;x+=10)if((Math.floor((x+r)/10)+Math.floor((y+r)/10))%2===0&&x*x+y*y<r*r){ctx.fillRect(cx+x,cy+y,9,9)}}
-function plus(cx,cy,rot,color){ctx.save();ctx.translate(cx,cy);ctx.rotate(rot);rect(-19,-64,38,128,color);rect(-64,-19,128,38,color);ctx.restore()}
-function triangle(cx,cy,color){ctx.beginPath();ctx.moveTo(cx,cy-40);ctx.lineTo(cx+42,cy+34);ctx.lineTo(cx-42,cy+34);ctx.closePath();ctx.strokeStyle=color;ctx.lineWidth=6;ctx.stroke();ctx.fillStyle=color;for(let yy=cy-30;yy<cy+28;yy+=12)for(let xx=cx-35;xx<cx+35;xx+=12)if((Math.floor(xx/12)+Math.floor(yy/12))%2===0)ctx.fillRect(xx,yy,6,6)}
-function checkerBar(x,y,w,h){ctx.strokeStyle=yellow;ctx.lineWidth=5;ctx.strokeRect(x,y,w,h);ctx.fillStyle=yellow;for(let xx=x+4;xx<x+w-4;xx+=12)for(let yy=y+4;yy<y+h-4;yy+=12)if((Math.floor(xx/12)+Math.floor(yy/12))%2===0)ctx.fillRect(xx,yy,10,10)}
-function draw(){ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);frame();hud();movingObjects();ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r,0,Math.PI*2);ctx.fillStyle=white;ctx.fill();ctx.beginPath();ctx.arc(ball.x,ball.y,ball.r*2.1,0,Math.PI*2);ctx.strokeStyle=white;ctx.lineWidth=5;ctx.stroke();ctx.fillStyle=white;ctx.fillRect(paddle.x-paddle.w/2,paddle.y,paddle.w,paddle.h);if(state==='countdown'){ctx.fillStyle=white;ctx.font='bold 140px Arial';ctx.textAlign='center';ctx.fillText(Math.ceil(countdown),W/2,H/2)}}
-function start(){state='countdown';countdown=3;animTime=0;ov.classList.add('hidden');last=performance.now()}
-btn.onclick=()=>{score=0;time=60;lives=3;hp=3;ball={x:819,y:720,vx:3.4,vy:-5.1,r:13};start()};
-function move(e){let r=c.getBoundingClientRect();paddle.x=Math.max(paddle.w/2+20,Math.min(W-paddle.w/2-20,(e.clientX-r.left)/r.width*W));if(state==='ready'){ball.x=paddle.x}}
-c.addEventListener('pointerdown',e=>{c.setPointerCapture(e.pointerId);move(e)});c.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')move(e)});
-function tick(dt){animTime+=dt;if(state==='countdown'){countdown-=dt;if(countdown<=0)state='playing';return}if(state!=='playing')return;time=Math.max(0,time-dt);ball.x+=ball.vx;ball.y+=ball.vy;if(ball.x<30||ball.x>W-30)ball.vx*=-1;if(ball.y<30)ball.vy*=-1;if(ball.y+ball.r>=paddle.y&&ball.y<paddle.y+paddle.h&&Math.abs(ball.x-paddle.x)<paddle.w/2&&ball.vy>0){ball.vy=-Math.abs(ball.vy);ball.vx=((ball.x-paddle.x)/(paddle.w/2))*4.4}if(ball.y>H-20){lives--;ball.x=paddle.x;ball.y=paddle.y-30;ball.vy=-5.1;ball.vx=2;if(lives<=0)finish()}if(ball.x>750&&ball.x<900&&ball.y>200&&ball.y<370&&hp>0){hp--;score+=10;ball.vy*=-1}if(time<=0)finish()}
-function finish(){state='over';ov.classList.remove('hidden');ov.querySelector('h1').textContent='GAME OVER';ov.querySelector('p').textContent='SCORE '+score;btn.textContent='もう一度'}
-function loop(n){let dt=Math.min((n-last)/1000,.04);last=n;tick(dt);draw();requestAnimationFrame(loop)}draw();requestAnimationFrame(loop)})();
+function dot(x,y,r){g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
+function labelDiamond(x,y){g.strokeStyle=WHITE;g.lineWidth=5;g.beginPath();g.moveTo(x,y-12);g.lineTo(x+12,y);g.lineTo(x,y+12);g.lineTo(x-12,y);g.closePath();g.stroke();g.fillStyle=WHITE;dot(x,y,3)}
+function hud(){
+ labelDiamond(309,73);g.fillStyle=WHITE;g.font='bold 38px Arial';g.textAlign='left';g.fillText('BALL',335,87);for(let i=0;i<3;i++)dot(438+i*42,75,15);
+ labelDiamond(662,73);g.fillText('SCORE',688,87);g.font='bold 98px Arial';g.fillText(String(score),960,126);
+ labelDiamond(1121,73);g.font='bold 38px Arial';g.fillText('TIMER',1148,87);g.font='bold 95px Arial';g.fillText(time.toFixed(2),1282,126);
+}
+function dottedBlock(x,y,w,h){g.strokeStyle=WHITE;g.lineWidth=5;g.strokeRect(x,y,w,h);g.fillStyle=WHITE;for(let xx=x+15;xx<x+w-8;xx+=24)for(let yy=y+12;yy<y+h-5;yy+=22)dot(xx,yy,3)}
+function checker(x,y,w,h){g.strokeStyle=YELLOW;g.lineWidth=5;g.strokeRect(x,y,w,h);let s=13;g.fillStyle=YELLOW;for(let yy=y+3;yy<y+h-3;yy+=s)for(let xx=x+3;xx<x+w-3;xx+=s)if((Math.floor((xx-x)/s)+Math.floor((yy-y)/s))%2===0)g.fillRect(xx,yy,s-1,s-1)}
+function checkerCircle(x,y,r){g.fillStyle=YELLOW;for(let yy=-r;yy<r;yy+=9)for(let xx=-r;xx<r;xx+=9)if(xx*xx+yy*yy<r*r&&((Math.floor((xx+r)/9)+Math.floor((yy+r)/9))%2===0))g.fillRect(x+xx,y+yy,8,8);g.strokeStyle=YELLOW;g.lineWidth=5;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.stroke()}
+function triangle(x,y){g.strokeStyle=YELLOW;g.lineWidth=5;g.beginPath();g.moveTo(x,y-37);g.lineTo(x+40,y+32);g.lineTo(x-40,y+32);g.closePath();g.stroke();g.fillStyle=YELLOW;for(let yy=y-28;yy<y+27;yy+=9)for(let xx=x-32;xx<x+32;xx+=9)if((Math.floor(xx/9)+Math.floor(yy/9))%2===0)g.fillRect(xx,yy,7,7)}
+function cross(x,y,a){g.save();g.translate(x,y);g.rotate(a);checker(-17,-54,34,108);checker(-54,-17,108,34);g.restore()}
+function checkerBar(x,y,w,h,a){g.save();g.translate(x,y);g.rotate(a);checker(-w/2,-h/2,w,h);g.restore()}
+function sideCluster(cx,cy){ // exact mirrored 3-side + top/bottom arrangement
+ dottedBlock(cx-72,cy-122,144,36);dottedBlock(cx-208,cy-86,136,36);dottedBlock(cx+72,cy-86,136,36);
+ dottedBlock(cx-208,cy-19,136,36);dottedBlock(cx+72,cy-19,136,36);
+ dottedBlock(cx-208,cy+50,136,36);dottedBlock(cx+72,cy+50,136,36);
+ dottedBlock(cx-72,cy+84,144,36);
+}
+function blocks(){
+ // side structures, mirrored around screen center
+ sideCluster(292,292);sideCluster(1378,292);
+ checkerCircle(292,292+Math.sin(elapsed*1.05)*20,37);checkerCircle(1378,292+Math.sin(elapsed*1.05)*20,37);
+ // central checker backing and 3-hit white face
+ checker(710,170,94,90);checker(844,170,94,90);checker(710,306,228,90);checker(844,306,94,90);
+ dottedBlock(752,204,146,158);g.fillStyle='#000';g.fillRect(791,251,68,68);g.fillStyle=WHITE;g.font='bold 62px Arial';g.textAlign='center';g.fillText(centerHP,825,302);
+ cross(625,275,elapsed*.42);cross(1025,275,-elapsed*.42);
+ triangle(430,500+Math.sin(elapsed*1.1)*18);triangle(1218,500+Math.sin(elapsed*1.1)*18);
+ checkerBar(824,470,140,32,-.62+Math.sin(elapsed*.8)*.18);
+ // bottom block bank: fixed same-size rectangles, mirrored pattern
+ const rows=[{y:665,xs:[77,212,347,482,617,752,887,1022,1157,1292,1427]},{y:630,xs:[212,347,482,617,752,887,1022,1157,1292]},{y:596,xs:[347,482,617,752,887,1022,1157]},{y:562,xs:[617,752,887]}];
+ rows.forEach(row=>row.xs.forEach(x=>{let isYellow=(row.y===665&&(x===482||x===1022))||(row.y===630&&(x===212||x===1292))||(row.y===562&&(x===617||x===887));if(isYellow)checker(x,row.y,135,36);else dottedBlock(x,row.y,135,36)}));
+}
+function draw(){
+ g.fillStyle='#000';g.fillRect(0,0,W,H);frame();hud();blocks();
+ g.strokeStyle=WHITE;g.lineWidth=5;g.beginPath();g.arc(ball.x,ball.y,27,0,Math.PI*2);g.stroke();dot(ball.x,ball.y,12);
+ g.fillStyle=WHITE;g.fillRect(paddle.x-paddle.w/2,paddle.y,paddle.w,paddle.h);
+ if(mode==='countdown'){g.fillStyle=WHITE;g.font='bold 140px Arial';g.textAlign='center';g.fillText(Math.max(1,Math.ceil(count)),W/2,H/2)}
+}
+function start(){mode='countdown';count=3;elapsed=0;time=60;score=0;lives=3;centerHP=3;ball={x:824,y:730,vx:3.2,vy:-5.1,r:12};overlay.classList.add('hidden');last=performance.now()}
+startBtn.onclick=start;
+function move(e){const r=canvas.getBoundingClientRect();paddle.x=Math.max(140,Math.min(W-140,(e.clientX-r.left)/r.width*W));}
+canvas.addEventListener('pointerdown',e=>{canvas.setPointerCapture(e.pointerId);move(e)});canvas.addEventListener('pointermove',e=>{if(e.buttons||e.pointerType==='touch')move(e)});
+function update(dt){elapsed+=dt;if(mode==='countdown'){count-=dt;if(count<=0){mode='play';ball.vy=-5.1}return}if(mode!=='play')return;time=Math.max(0,time-dt);ball.x+=ball.vx;ball.y+=ball.vy;if(ball.x<40||ball.x>W-40)ball.vx*=-1;if(ball.y<145)ball.vy=Math.abs(ball.vy);if(ball.y+27>=paddle.y&&ball.y<paddle.y+paddle.h&&Math.abs(ball.x-paddle.x)<paddle.w/2&&ball.vy>0){ball.vy=-Math.abs(ball.vy);ball.vx=((ball.x-paddle.x)/(paddle.w/2))*4.3}if(ball.y>H-30){lives--;ball.x=paddle.x;ball.y=paddle.y-40;ball.vx=2.8;ball.vy=-5.1;if(lives<=0)endGame()}if(ball.y<380&&ball.x>740&&ball.x<910&&centerHP>0){centerHP--;score+=10;ball.vy*=-1}if(time<=0)endGame()}
+function endGame(){mode='over';overlay.classList.remove('hidden');overlay.querySelector('h1').textContent='GAME OVER';overlay.querySelector('p').textContent='SCORE '+score;startBtn.textContent='もう一度'}
+function loop(n){let dt=Math.min((n-last)/1000,.04);last=n;update(dt);draw();requestAnimationFrame(loop)}draw();requestAnimationFrame(loop);
+})();
 </script></body></html>
