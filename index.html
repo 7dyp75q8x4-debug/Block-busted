@@ -8,15 +8,34 @@ const white='#fff',yellow='#fff000';
 function line(points,col=white,w=5){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...points[0]);points.slice(1).forEach(p=>g.lineTo(...p));g.stroke()}
 function dot(x,y,r=4,col=white){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
 function frame(){
-// Reference frame: twin inset rails, open upper/lower dotted runs and stepped corner ornaments.
-g.lineWidth=5;g.strokeStyle=white;
-line([[12,12],[340,12],[110,12],[32,32],[32,808],[110,888],[1536,888],[1614,808],[1614,110],[1536,32],[110,32],[32,110],[32,808]],white,5);
-line([[12,12],[12,300]]);line([[12,617],[12,808]]);line([[1634,12],[1634,300]]);line([[1634,617],[1634,808]]);
-line([[12,12],[110,12],[12,110],[12,12]]);line([[1634,12],[1536,12],[1634,110],[1634,12]]);
-line([[12,908],[110,908],[12,810],[12,908]]);line([[1634,908],[1536,908],[1634,810],[1634,908]]);
-// precise corner square/diagonal details
-for(let sx of [0,1])for(let sy of [0,1]){g.save();g.translate(sx?1634:12,sy?908:12);g.scale(sx?-1:1,sy?-1:1);line([[0,0],[105,0],[0,105],[0,0]],white,5);line([[16,16],[42,16],[42,42],[16,42],[16,16]],white,4);line([[52,0],[52,52],[0,52]],white,4);line([[70,70],[88,70],[88,88],[70,88]],white,4);g.restore()}
-for(let x=372;x<=1272;x+=36){dot(x,12,5);dot(x,908,5)}for(let y=328;y<=568;y+=48){dot(12,y,5);dot(1634,y,5)}
+ // Recreate the reference frame: double perimeter, interrupted top/bottom dotted bands,
+ // tall side rails, and detailed stepped/diagonal corner ornaments.
+ g.strokeStyle=white;g.lineWidth=5;g.lineJoin='miter';g.lineCap='square';
+ // Inner rectangular rails, leaving dotted midsections open on the sides
+ line([[28,28],[1618,28],[1618,892],[28,892],[28,28]],white,5);
+ line([[54,54],[1592,54],[1592,866],[54,866],[54,54]],white,5);
+ // top and bottom rail gaps filled with evenly spaced dots
+ line([[28,28],[342,28]],white,5);line([[1304,28],[1618,28]],white,5);
+ line([[28,892],[342,892]],white,5);line([[1304,892],[1618,892]],white,5);
+ for(let x=374;x<=1274;x+=36){dot(x,28,5);dot(x,892,5)}
+ // side dotted rails
+ line([[28,54],[28,292]],white,5);line([[28,628],[28,866]],white,5);
+ line([[1618,54],[1618,292]],white,5);line([[1618,628],[1618,866]],white,5);
+ for(let y=328;y<=592;y+=48){dot(28,y,5);dot(1618,y,5)}
+ // Four matching stepped corner frames, diagonals, nested square details and small dots
+ for(let sx of [0,1])for(let sy of [0,1]){
+  g.save();g.translate(sx?1618:28,sy?892:28);g.scale(sx?-1:1,sy?-1:1);
+  line([[0,0],[120,0],[120,22],[74,22],[22,74],[22,120],[0,120],[0,0]],white,5);
+  line([[0,28],[28,0]],white,5);
+  line([[28,28],[78,28],[78,78],[28,78],[28,28]],white,5);
+  line([[0,52],[52,52],[52,0]],white,5);
+  line([[52,52],[92,92]],white,5);
+  line([[52,120],[52,78],[78,78],[78,52],[120,52]],white,5);
+  line([[10,10],[34,10],[34,34],[10,34],[10,10]],white,4);
+  line([[10,42],[42,10]],white,4);
+  dot(82,82,5,white);
+  g.restore();
+ }
 }
 function diamond(x,y){g.strokeStyle=white;g.lineWidth=5;g.beginPath();g.moveTo(x,y-11);g.lineTo(x+11,y);g.lineTo(x,y+11);g.lineTo(x-11,y);g.closePath();g.stroke()}
 function hud(){diamond(309,73);g.font='bold 38px Arial';g.fillStyle=white;g.textAlign='left';g.fillText('BALL',335,87);for(let i=0;i<3;i++)dot(438+42*i,75,15);diamond(662,73);g.fillText('SCORE',688,87);g.font='96px Arial';g.fillText(score,960,126);diamond(1121,73);g.font='bold 38px Arial';g.fillText('TIMER',1148,87);g.font='95px Arial';g.fillText(time.toFixed(2),1282,126)}
