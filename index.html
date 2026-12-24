@@ -1,44 +1,10 @@
-<!DOCTYPE html>
-<html lang="ja"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><title>BLOCK BUSTED</title>
-<style>*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#160f19;touch-action:none}#stage{height:100%;display:flex;align-items:center;justify-content:center}#wrap{width:min(100vw,calc(100dvh * 1.789));aspect-ratio:1646/920;background:#000;overflow:hidden}canvas{width:100%;height:100%;display:block;touch-action:none}#overlay{position:absolute;z-index:10;inset:0;background:#000d;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;font-family:Arial,sans-serif}#wrap{position:relative}#overlay h1{font-size:clamp(24px,5vw,50px);margin:0;letter-spacing:.12em}#overlay p{font-size:clamp(12px,2.4vw,22px)}button{background:#000;color:#fff;border:2px solid #fff;padding:12px 28px;font-size:clamp(14px,2vw,22px)}.hide{display:none!important}</style></head>
-<body><div id="stage"><div id="wrap"><canvas id="cv" width="1646" height="920"></canvas><div id="overlay"><h1>BLOCK BUSTED</h1><p>スタートを押すとカウントダウン</p><button id="start">START</button></div></div></div>
-<script>
-(()=>{const c=document.getElementById('cv'),g=c.getContext('2d'),ov=document.getElementById('overlay'),W=1646,H=920;let mode='ready',exporting=false,count=3,time=60,score=0,life=3,anim=0,last=performance.now(),ball={x:822,y:728,vx:3.5,vy:-5},paddle={x:822,y:814,w:242,h:17};
-const white='#fff',yellow='#fff000';
-function line(points,col=white,w=5){g.strokeStyle=col;g.lineWidth=w;g.beginPath();g.moveTo(...points[0]);points.slice(1).forEach(p=>g.lineTo(...p));g.stroke()}
-function dot(x,y,r=4,col=white){g.fillStyle=col;g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill()}
-function frame(){
- // Recreate the reference frame: double perimeter, interrupted top/bottom dotted bands,
- // tall side rails, and detailed stepped/diagonal corner ornaments.
- g.strokeStyle=white;g.lineWidth=5;g.lineJoin='miter';g.lineCap='square';
- // Inner rectangular rails, leaving dotted midsections open on the sides
- line([[28,28],[1618,28],[1618,892],[28,892],[28,28]],white,5);
- line([[54,54],[1592,54],[1592,866],[54,866],[54,54]],white,5);
- // top and bottom rail gaps filled with evenly spaced dots
- line([[28,28],[342,28]],white,5);line([[1304,28],[1618,28]],white,5);
- line([[28,892],[342,892]],white,5);line([[1304,892],[1618,892]],white,5);
- for(let x=374;x<=1274;x+=36){dot(x,28,5);dot(x,892,5)}
- // side dotted rails
- line([[28,54],[28,292]],white,5);line([[28,628],[28,866]],white,5);
- line([[1618,54],[1618,292]],white,5);line([[1618,628],[1618,866]],white,5);
- for(let y=328;y<=592;y+=48){dot(28,y,5);dot(1618,y,5)}
- // Four matching stepped corner frames, diagonals, nested square details and small dots
- for(let sx of [0,1])for(let sy of [0,1]){
-  g.save();g.translate(sx?1618:28,sy?892:28);g.scale(sx?-1:1,sy?-1:1);
-  line([[0,0],[120,0],[120,22],[74,22],[22,74],[22,120],[0,120],[0,0]],white,5);
-  line([[0,28],[28,0]],white,5);
-  line([[28,28],[78,28],[78,78],[28,78],[28,28]],white,5);
-  line([[0,52],[52,52],[52,0]],white,5);
-  line([[52,52],[92,92]],white,5);
-  line([[52,120],[52,78],[78,78],[78,52],[120,52]],white,5);
-  line([[10,10],[34,10],[34,34],[10,34],[10,10]],white,4);
-  line([[10,42],[42,10]],white,4);
-  dot(82,82,5,white);
-  g.restore();
- }
+function hud(){
+ // Keep BALL label and remaining-ball icons separated as in reference.
+ diamond(309,73);g.font='bold 38px Arial';g.fillStyle=white;g.textAlign='left';g.fillText('BALL',335,87);
+ for(let i=0;i<3;i++)dot(438+42*i,75,15);
+ diamond(662,73);g.fillText('SCORE',688,87);g.font='96px Arial';g.fillText(score,960,126);
+ diamond(1121,73);g.font='bold 38px Arial';g.fillText('TIMER',1148,87);g.font='95px Arial';g.fillText(time.toFixed(2),1282,126);
 }
-function diamond(x,y){g.strokeStyle=white;g.lineWidth=5;g.beginPath();g.moveTo(x,y-11);g.lineTo(x+11,y);g.lineTo(x,y+11);g.lineTo(x-11,y);g.closePath();g.stroke()}
-function hud(){diamond(309,73);g.font='bold 38px Arial';g.fillStyle=white;g.textAlign='left';g.fillText('BALL',335,87);for(let i=0;i<3;i++)dot(438+42*i,75,15);diamond(662,73);g.fillText('SCORE',688,87);g.font='96px Arial';g.fillText(score,960,126);diamond(1121,73);g.font='bold 38px Arial';g.fillText('TIMER',1148,87);g.font='95px Arial';g.fillText(time.toFixed(2),1282,126)}
 function block(x,y,w,h,col=white,pattern='dots'){g.save();g.beginPath();g.rect(x+2.5,y+2.5,w-5,h-5);g.clip();if(pattern==='dots'){// reference block pattern: 2 rows of small white round dots, staggered like a regular perforated panel
 const cols=10,rows=3;const left=x+9,right=x+w-9;const dx=(right-left)/(cols-1);const rowY=[y+7,y+h/2,y+h-7];for(let row=0;row<rows;row++){for(let coln=0;coln<cols;coln++){const xx=left+coln*dx;dot(xx,rowY[row],3.2,col)}}}else{// reference checker is small equal square cells, alternating yellow and black, tightly packed
 const tile=12;for(let row=0;row<Math.ceil((h-5)/tile);row++)for(let coln=0;coln<Math.ceil((w-5)/tile);coln++)if((row+coln)%2===0){g.fillStyle=col;g.fillRect(x+3+coln*tile,y+3+row*tile,tile,tile)}}g.restore();g.strokeStyle=col;g.lineWidth=5;g.strokeRect(x+2.5,y+2.5,w-5,h-5)}
